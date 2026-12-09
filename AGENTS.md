@@ -19,17 +19,21 @@ Un dépôt, trois parties qui ne s'importent pas entre elles :
 
 | Partie | Où | Rôle | État |
 | --- | --- | --- | --- |
-| **Front** | `src/app/terrain/**` (à créer) | Capture des 4 photos, appel des deux back, écran de résultat, validation | À faire |
+| **Front** | `src/app/page.tsx` (accueil), `src/app/terrain/**` (signalement) | Capture des 4 photos, envoi, écran de résultat, validation | Fait (première version, à tester sur téléphone) |
 | **Back IA** | `backend/arbor-ia-backend/` (Python, FastAPI) | Espèce, symptômes, météo, prédiction, hypothèses et urgence proposées | Fait, à lancer en local (clé OpenAI) ; **non testé de bout en bout** avec le Carnet |
 | **Back Carnet** | `src/app/api/arbres/**`, `src/lib/carnet/**`, `src/app/carnet/**` (Next.js + Supabase) | Arbres, visites, photos, validation, carte et fiches | Fait |
 
 Parcours d'une visite (détail des appels dans le `README.md`, section « Back Carnet ») :
 
 1. Le Front envoie les 4 photos au **Back Carnet** (`POST /api/arbres/:id/visites`) : photos rangées, visite `a_analyser`.
-2. Le Front envoie les **mêmes** photos + le GPS au **Back IA** (`POST http://localhost:8000/api/analysis`).
-3. Le Front renvoie la réponse du Back IA au Back Carnet (`PATCH …/visites/:vid`) : stockée **telle quelle**, visite
-   `a_valider`.
-4. L'agent valide (`POST …/visites/:vid/validation`) : **seul moment** où l'état de l'arbre change sur la carte.
+2. Le Front demande l'analyse (`POST …/visites/:vid/analyse`). **Le serveur Next.js** relit les photos dans le bucket,
+   les envoie au **Back IA** (`POST ${IA_URL}/api/analysis`, via `src/lib/ia/backend-python.ts`) et stocke sa réponse
+   **telle quelle** : visite `a_valider`. Si l'IA échoue : visite `erreur`, l'agent valide à la main (mode dégradé).
+   Le navigateur n'appelle jamais le backend Python (pas d'adresse côté client, pas de blocage HTTPS → HTTP).
+3. L'agent valide (`POST …/visites/:vid/validation`) : **seul moment** où l'état de l'arbre change sur la carte.
+
+Variante sans le pont serveur : le Front peut appeler le Back IA lui-même puis envoyer sa réponse au Carnet
+(`PATCH …/visites/:vid` avec `{ analyse }`) ; c'est ce que fait `scripts/test-visite.ts --ia`.
 
 ## Principe — non négociable
 
@@ -78,12 +82,14 @@ N'ajoute pas d'autre dépendance sans le demander. `@mistralai/mistralai` est in
   que côté serveur : `src/app/api/**`, composants serveur. Les scripts créent leur propre client.
 - RLS activée sur toutes les tables, sans policy, et aucun droit pour les rôles `anon` et `authenticated`.
 - Bucket `photos` privé (1 Mo max, `image/jpeg`) ; lecture par URL signée de 10 minutes.
-- Appels extérieurs : le Back Carnet ne parle qu'à Supabase ; le Back IA parle à OpenAI et à Open-Meteo.
+- Appels extérieurs : côté Next.js, Supabase (`src/lib/carnet/`) et le Back IA (`src/lib/ia/backend-python.ts`,
+  serveur uniquement) ; le Back IA parle à OpenAI et à Open-Meteo.
 - Ne jamais commiter `.env.local` ni `backend/arbor-ia-backend/.env`. Les clés se transmettent de la main à la main.
   Tenir `.env.example` à jour (noms seuls, valeurs vides).
 - Limite assumée : OpenAI (États-Unis) remplace Mistral (France) prévu au cadrage ; à dire au jury.
 
-Variables Next.js (`.env.local`) : `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (clé secrète `sb_secret_…`).
+Variables Next.js (`.env.local`) : `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (clé secrète `sb_secret_…`),
+`IA_URL` (adresse du backend Python, par défaut `http://localhost:8000`).
 `MISTRAL_API_KEY` et `PLANTNET_API_KEY` ne sont plus utilisées.
 Variables Back IA (`backend/arbor-ia-backend/.env`) : `OPENAI_API_KEY`, `OPENAI_MODEL`.
 
@@ -99,7 +105,10 @@ src/app/api/arbres/**                 routes du Back Carnet (7 routes, voir READ
 src/app/api/health/route.ts           diagnostic base + stockage
 src/app/carnet/                       carte + liste + filtres (tableau de bord)
 src/app/carnet/[id]/                  fiche d'identité + carnet de santé
-src/app/terrain/                      parcours smartphone (à faire, Front)
+src/app/page.tsx                      accueil : Signaler / Tableau de bord / Carnets
+src/app/terrain/                      signalement : localiser, 4 photos, contexte, résultat, validation, chrono
+src/app/api/arbres/[id]/visites/[vid]/analyse/  pont serveur vers le Back IA (mode dégradé si échec)
+src/lib/ia/backend-python.ts          SEUL appel du backend Python depuis Next.js (serveur uniquement)
 src/components/ui/                    shadcn/ui
 scripts/seed.ts                       87 arbres fictifs
 scripts/test-visite.ts                test du parcours sans IA + nettoyage des données de test
@@ -117,9 +126,9 @@ l'API, le champ s'appelle `analyse`.
 | 0–1. Comptes, init Next.js, shadcn/ui | Fait |
 | 2. Supabase, client serveur, `/api/health` | Fait |
 | 3. PWA + déploiement Vercel, caméra et GPS sur téléphone | À faire |
-| 4. Capture terrain (4 prises, compression, GPS, contexte) | À faire (Front) |
+| 4. Capture terrain (4 prises, compression, GPS, contexte) | Fait (`/terrain`), à tester sur un vrai téléphone en HTTPS |
 | 5–6. Fiches, moteur, pipeline IA | Remplacés par le backend Python |
-| 7. Écran de résultat, validation, escalade | Validation côté Carnet faite ; écran à faire (Front) |
+| 7. Écran de résultat, validation, escalade | Fait (`/terrain` puis fiche `/carnet/[id]`) |
 | 8. Base fictive, carte, tableau de bord | Fait (`/carnet`, `/carnet/[id]`) |
 | 9. Cas de test, répétition | À faire |
 
@@ -154,6 +163,7 @@ l'API, le champ s'appelle `analyse`.
 ```bash
 npm run dev                                                    # Next.js (Front + Back Carnet), port 3000
 npx tsx --env-file=.env.local scripts/seed.ts --ecrire         # arbres fictifs (--reset pour remplacer)
+npx tsx scripts/demo-visites.ts                                # 3 visites de démo (photos sous licence libre)
 npx tsx scripts/test-visite.ts                                 # parcours d'une visite sans IA
 PHOTOS=<dossier> npx tsx scripts/test-visite.ts --ia           # même parcours avec le vrai backend Python
 npx tsx --env-file=.env.local scripts/test-visite.ts --nettoyer  # données de test (--confirmer pour supprimer)

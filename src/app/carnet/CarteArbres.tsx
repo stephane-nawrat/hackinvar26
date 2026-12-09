@@ -55,7 +55,7 @@ export function CarteArbres({ arbres }: { arbres: ArbreResume[] }) {
 
       <Carte arbres={visibles} selection={selection} onSelection={setSelection} />
 
-      <div className="flex items-baseline justify-between">
+      <div id="liste" className="flex scroll-mt-4 items-baseline justify-between">
         <h2 className="text-base font-medium">
           {filtre === "tous" ? "Tous les arbres" : LIBELLE_ETAT[filtre]}
         </h2>

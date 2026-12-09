@@ -73,9 +73,13 @@ l'analyse renvoyée par le Back IA sans l'interpréter.
 2. La base est déjà créée. Pour une nouvelle base : coller `supabase/schema.sql` dans le SQL Editor de Supabase,
    puis créer le bucket **privé** `photos` (1 Mo maximum, type `image/jpeg`).
 3. Vérifier la connexion : `npm run dev`, puis ouvrir http://localhost:3000/api/health → `"ok": true`.
+4. Pour l'analyse IA : `IA_URL` dans `.env.local` (adresse du backend Python ; par défaut `http://localhost:8000`).
 
 ### Pages
 
+- `/` : accueil, avec les trois entrées Signaler un arbre / Tableau de bord / Carnets des arbres.
+- `/terrain` : signaler un arbre (GPS ou position de démonstration, arbres à moins de 15 m, 4 photos compressées,
+  contexte, analyse, décision de l'agent, chronomètre).
 - `/carnet` : carte et liste de tous les arbres, filtres Urgences / À programmer / Non évalués.
 - `/carnet/<id>` : fiche d'un arbre et son carnet de santé (photos, contexte, analyse IA, décision de l'agent).
 
@@ -86,8 +90,8 @@ l'analyse renvoyée par le Back IA sans l'interpréter.
 | 0. Arbre déjà connu ? | `GET /api/arbres/proches?lat=…&lng=…` | Arbres à moins de 15 m |
 | 1. Sinon, le créer | `POST /api/arbres` `{ lat, lng, site? }` | `{ arbre }` avec un code `SMX-0042` |
 | 2. Envoyer les photos | `POST /api/arbres/<id>/visites` en multipart : `ensemble`, `feuilles`, `tronc`, `zone` (JPEG ≤ 1 Mo) + `contexte` (`{"arrosage":"oui","travaux":"non"}`) | `{ visite }`, statut `a_analyser` |
-| 3. Analyser | Envoyer les **mêmes** photos au backend Python (`POST :8000/api/analysis`) | JSON d'analyse |
-| 4. Enregistrer l'analyse | `PATCH /api/arbres/<id>/visites/<vid>` `{ "analyse": <JSON du backend Python> }` | statut `a_valider` |
+| 3. Analyser | `POST /api/arbres/<id>/visites/<vid>/analyse` : le **serveur** envoie les photos au backend Python (`IA_URL`) et stocke sa réponse | statut `a_valider`, ou `503 IA_INDISPONIBLE` (visite en `erreur`, validation manuelle) |
+| 4. (Variante) Enregistrer une analyse obtenue ailleurs | `PATCH /api/arbres/<id>/visites/<vid>` `{ "analyse": <JSON du backend Python> }` | statut `a_valider` |
 | 5. Valider | `POST /api/arbres/<id>/visites/<vid>/validation` `{ par, couleurRetenue, actionsRetenues?, commentaire? }` | L'arbre prend la couleur **choisie par l'agent** |
 
 - Lecture : `GET /api/arbres` (filtre `?etat=rouge`) pour la carte, `GET /api/arbres/<id>` pour la fiche.
@@ -101,6 +105,10 @@ l'analyse renvoyée par le Back IA sans l'interpréter.
 ```bash
 # 87 arbres fictifs (essai à blanc sans --ecrire ; --reset remplace uniquement les arbres fictifs)
 npx tsx --env-file=.env.local scripts/seed.ts --ecrire
+
+# 3 visites de démonstration avec photos (palmier rouge, pin orange, platane vert) — le serveur doit tourner
+# Analyses rédigées à la main et marquées « Démonstration » ; crédits des photos : public/samples/demo/CREDITS.md
+npx tsx scripts/demo-visites.ts
 
 # Tester le parcours complet SANS IA (le serveur doit tourner) : arbre, 4 photos, analyse simulée, validation
 npx tsx scripts/test-visite.ts
