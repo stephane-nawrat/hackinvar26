@@ -12,7 +12,8 @@ import { majVisite, photosPourAnalyse } from "@/lib/carnet/depot";
 import { erreur, erreurStockage } from "@/lib/carnet/erreurs";
 import { analyserAvecBackendPython, IAIndisponible } from "@/lib/ia/backend-python";
 
-export const maxDuration = 120; // secondes : l'analyse IA peut être longue
+// Secondes. 60 = maximum garanti sur l'offre gratuite de Vercel ; l'appel à l'IA s'arrête avant (55 s).
+export const maxDuration = 60;
 
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string; vid: string }> }) {
   const { id, vid } = await params;

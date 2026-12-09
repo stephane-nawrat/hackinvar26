@@ -5,7 +5,8 @@ import "server-only";
 // Adresse du backend Python (variable serveur, pas de NEXT_PUBLIC_). Par défaut : lancé en local sur le port 8000.
 const IA_URL = process.env.IA_URL ?? "http://localhost:8000";
 // L'analyse (vision + météo + prédiction + rapport) peut prendre plusieurs dizaines de secondes.
-const DELAI_MS = 90_000;
+// 55 s : juste sous la durée maximale de la route (60 s sur Vercel), pour répondre proprement en mode dégradé.
+const DELAI_MS = 55_000;
 
 export class IAIndisponible extends Error {}
 
