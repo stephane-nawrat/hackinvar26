@@ -23,11 +23,17 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
+    // suppressHydrationWarning : certaines extensions (Dark Reader, ColorZilla…) ajoutent des attributs à <html> et
+    // <body> avant React. On ignore ces différences d'ATTRIBUTS sur ces deux balises uniquement ; le contenu de la
+    // page reste vérifié normalement.
     <html
       lang="fr"
       className={`${fontSans.variable} ${fontMono.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
+        {children}
+      </body>
     </html>
   );
 }
