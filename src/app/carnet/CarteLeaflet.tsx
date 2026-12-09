@@ -4,6 +4,7 @@ import "leaflet/dist/leaflet.css";
 import "./carte.css";
 
 import type { CircleMarker as CercleLeaflet } from "leaflet";
+import Link from "next/link";
 import { useEffect, useRef, type RefObject } from "react";
 import { CircleMarker, MapContainer, Popup, TileLayer, useMap } from "react-leaflet";
 
@@ -22,14 +23,16 @@ type Props = {
   arbres: ArbreResume[];
   selection: string | null;
   onSelection: (id: string) => void;
+  hauteur?: string; // classe Tailwind, ex. "h-56" pour la mini-carte de la fiche
+  lienFiche?: boolean; // affiche « Voir la fiche » dans la bulle
 };
 
-export default function CarteLeaflet({ arbres, selection, onSelection }: Props) {
+export default function CarteLeaflet({ arbres, selection, onSelection, hauteur = "h-[55vh]", lienFiche = true }: Props) {
   // Un repère Leaflet par arbre, pour pouvoir ouvrir sa bulle depuis la liste.
   const reperes = useRef(new Map<string, CercleLeaflet>());
 
   return (
-    <MapContainer center={SAINTE_MAXIME} zoom={15} scrollWheelZoom className="h-[55vh] w-full rounded-lg">
+    <MapContainer center={SAINTE_MAXIME} zoom={15} scrollWheelZoom className={`${hauteur} z-0 w-full rounded-lg`}>
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
@@ -56,6 +59,12 @@ export default function CarteLeaflet({ arbres, selection, onSelection }: Props) 
             {a.code} · <em>{a.espece ?? "espèce à confirmer"}</em>
             <br />
             État : {LIBELLE_ETAT[a.etat]}
+            {lienFiche && (
+              <>
+                <br />
+                <Link href={`/carnet/${a.id}`}>Voir la fiche →</Link>
+              </>
+            )}
           </Popup>
         </CircleMarker>
       ))}

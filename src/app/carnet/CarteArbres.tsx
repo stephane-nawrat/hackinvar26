@@ -2,6 +2,7 @@
 // Tableau de bord du carnet : chiffres clés (qui servent aussi de filtres), carte, liste.
 // La carte et la liste partagent l'arbre sélectionné : un clic d'un côté met l'autre à jour.
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useState } from "react";
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -74,6 +75,9 @@ export function CarteArbres({ arbres }: { arbres: ArbreResume[] }) {
                 <TableHead>Arbre</TableHead>
                 <TableHead className="hidden sm:table-cell">Espèce</TableHead>
                 <TableHead>État</TableHead>
+                <TableHead className="text-right">
+                  <span className="sr-only">Fiche</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -94,6 +98,16 @@ export function CarteArbres({ arbres }: { arbres: ArbreResume[] }) {
                       <span className={`size-2.5 shrink-0 rounded-full ${PASTILLE[a.etat]}`} aria-hidden />
                       {LIBELLE_ETAT[a.etat]}
                     </span>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {/* stopPropagation : ouvrir la fiche sans déclencher la sélection sur la carte */}
+                    <Link
+                      href={`/carnet/${a.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="text-sm font-medium underline-offset-4 hover:underline"
+                    >
+                      Fiche
+                    </Link>
                   </TableCell>
                 </TableRow>
               ))}
