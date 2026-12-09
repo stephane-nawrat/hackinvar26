@@ -1,0 +1,512 @@
+# Cahier des charges – Application d'aide au diagnostic phytosanitaire des arbres (MVP)
+
+
+
+## 1. Présentation du projet
+
+Le projet vise à livrer un prototype (MVP) d'application d'aide au diagnostic phytosanitaire, destinée aux agents qui interviennent sur les arbres et les espaces végétalisés d'une collectivité. L'application guide l'agent de la photo jusqu'à la décision, sans jamais se substituer à l'expertise humaine.
+
+### 1.1 Contexte et problème
+
+Les agents de terrain repèrent des symptômes (feuillage jaunissant, écoulements, lésions, palmes affaissées) sans toujours disposer d'un expert sur place. Les signalements sont souvent perdus, non datés, non géolocalisés, et ne permettent pas de suivre l'évolution d'un même arbre. Le réseau mobile est parfois irrégulier sur les sites (parcs, forêts, bords de route).
+
+### 1.2 Objectifs
+
+•       Aider l'agent à identifier l'espèce et à documenter correctement l'observation (photos exploitables, contexte complet).
+
+•       Proposer trois hypothèses diagnostiques argumentées, avec gravité, niveau de confiance et priorité d'action distincts.
+
+•       Orienter vers la bonne décision : mesure immédiate, contrôle complémentaire, expertise ou sécurisation.
+
+•       Conserver un historique daté par arbre pour détecter les récurrences.
+
+•       Fournir une vision d'ensemble (carte, tableau de bord) et des exports exploitables (PDF, CSV, API).
+
+•       Fonctionner avec une connexion irrégulière.
+
+### 1.3 Périmètre du MVP
+
+Le prototype doit démontrer un parcours complet et fiable sur deux cas prioritaires, et non reconnaître toutes les espèces et maladies.
+
+| Dans    le périmètre                                                                 | Hors    périmètre du MVP                                                      |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
+| Palmiers et pins (identification, analyse   IA, recommandations)                     | Reconnaissance de toutes les espèces   d'arbres                               |
+| Parcours complet : identifier, capturer,   contextualiser, analyser, décider, suivre | Application mobile native (iOS / Android)                                     |
+| Contrôle qualité des photos, mode hors   ligne pour saisie et consultation           | Analyse IA entièrement hors ligne sur le   téléphone                          |
+| Carte, tableau de bord, fiche arbre,   export PDF / CSV, API de base                 | Intégration réelle à un SIG ou à   l'inventaire communal (préparée seulement) |
+| Gestion des rôles (agent, responsable,   expert, administrateur)                     | Prescription de produits   phytopharmaceutiques                               |
+
+### 1.4 Définitions utiles
+
+•       **Confiance du modèle** : degré de certitude du modèle sur sa prédiction.
+
+•       **Gravité phytosanitaire** : importance des symptômes et de leurs conséquences potentielles sur la santé de l'arbre.
+
+•       **Risque de sécurité** : danger éventuel pour les personnes ou les biens lié à l'état mécanique ou à l'environnement de l'arbre ; il est évalué séparément de la gravité phytosanitaire.
+
+•       **Priorité d'action** : niveau d'intervention recommandé (vert, orange, rouge).
+
+•       **Signalement** : observation datée d'un arbre, comprenant photos, contexte et analyse.
+
+•       **Fiche arbre** : dossier regroupant l'identité, la localisation et tout l'historique d'un arbre.
+
+## 2. Utilisateurs et rôles
+
+L'application est multi-utilisateurs, avec des droits différenciés. La validation humaine est répartie ainsi : l'agent valide ses observations, l'expert valide les cas complexes et les diagnostics sensibles.
+
+| Rôle                                  | Mission                                                  | Droits    principaux                                                                                                                                     |
+| ------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agent de terrain                      | Observer, photographier, créer les   signalements        | Créer / modifier ses signalements,   confirmer ou corriger l'espèce proposée, consulter les fiches de son   périmètre, travailler hors ligne             |
+| Responsable                           | Piloter les interventions et le suivi                    | Tout ce que fait l'agent, plus : affecter   les dossiers, planifier les contrôles, clôturer un dossier, consulter le   tableau de bord complet, exporter |
+| Expert (arboriste, phytopathologiste) | Valider les diagnostics sensibles et les   cas complexes | Valider, modifier ou rejeter un   diagnostic, commenter, demander des compléments, autoriser une intervention   irréversible                             |
+| Administrateur                        | Administrer la plateforme                                | Gérer les comptes et les droits, les   référentiels (espèces, sites), les paramètres, les journaux d'audit                                               |
+
+### 2.1 Règles d'accès
+
+•       Authentification individuelle obligatoire ; un compte par personne.
+
+•       Droits par rôle et par périmètre (site, secteur) ; l'agent ne voit que son périmètre sauf décision contraire du responsable.
+
+•       Toute action de validation, modification ou suppression est tracée (qui, quoi, quand).
+
+•       Session sécurisée avec expiration ; reconnexion simple sur le terrain.
+
+### 2.2 Validation humaine
+
+| Cas                                                                                       | Qui    valide                                                 |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| Espèce identifiée par l'IA                                                                | L'agent (confirme, corrige ou sélectionne   une autre espèce) |
+| Observation courante, priorité verte                                                      | L'agent                                                       |
+| Priorité orange ou diagnostic incertain                                                   | Le responsable, avec avis de l'expert si   besoin             |
+| Priorité rouge ou diagnostic sensible | Le responsable alerte l’expert ; les mesures immédiates de mise en sécurité ne sont pas retardées par cette validation |
+| Intervention irréversible (abattage, élagage lourd) | Un expert obligatoirement |
+
+## 3. Parcours fonctionnel
+
+Un diagnostic suit six étapes. Chaque étape produit des données enregistrées dans la fiche de l'arbre, et l'agent peut reprendre un dossier interrompu.
+
+1.      **Identifier** : l'IA propose une espèce à partir des photos. L'agent confirme, corrige ou choisit une autre espèce dans le référentiel. La décision de l'agent prime toujours.
+
+2.      **Capturer** : prise guidée de quatre types de photos : vue d'ensemble, feuilles ou aiguilles, tronc, zone atteinte. Un contrôle qualité automatique valide chaque photo avant de poursuivre.
+
+3.      **Contextualiser** : collecte du GPS, du type de site, de la date, de l'arrosage, des travaux récents, de la météo récente et de l'historique de l'arbre. Les champs connus sont préremplis.
+
+4.      **Analyser** : l'application produit jusqu'à trois hypothèses diagnostiques (causes possibles des symptômes), distinctes de l'identification de l'espèce, ainsi que les symptômes observés, les indices pour et contre chaque hypothèse, la gravité phytosanitaire, le niveau de confiance et des questions complémentaires.
+
+5.      **Décider** : proposition de mesures immédiates, de contrôles complémentaires, de délais et d'une éventuelle escalade vers un expert, avec validation humaine selon la priorité.
+
+6.      **Suivre** : création ou mise à jour de la fiche arbre (photos datées, interventions, évolution, statut) et programmation du prochain contrôle.
+
+### 3.1 Cas particuliers du parcours
+
+•       **Photo inexploitable** : l'application demande de la reprendre au lieu de produire une conclusion fragile.
+
+•       **Hors ligne** : étapes 1 à 3 et 6 possibles sans réseau ; l'analyse (étape 4) est mise en attente puis lancée à la reconnexion dans le MVP.
+
+•       **Arbre déjà connu** : l'agent retrouve la fiche par scan de proximité GPS, identifiant ou recherche, et ajoute un nouveau signalement à l'historique.
+
+•       **Risque de sécurité évident** : l'agent peut déclencher directement la priorité rouge et appliquer les mesures immédiates de mise en sécurité prévues par la collectivité, sans attendre l'analyse IA. La validation experte intervient ensuite pour les décisions relevant de sa compétence.
+
+## 4. Exigences fonctionnelles détaillées
+
+Chaque exigence porte un identifiant (EF-xx) pour le suivi et les tests. « Indispensable » signifie obligatoire dans le MVP ; « Souhaitable » peut être différé.
+
+### 4.1 Application mobile et web responsive
+
+| ID    | Exigence                                                                                         | Niveau        |
+| ----- | ------------------------------------------------------------------------------------------------ | ------------- |
+| EF-01 | Application web responsive installable   (PWA) utilisable sur smartphone, tablette et ordinateur | Indispensable |
+| EF-02 | Interface adaptée au terrain : gros   boutons, lisible en plein soleil, utilisable d'une main    | Indispensable |
+| EF-03 | Navigation simple et rapide : un   diagnostic complet en moins de 5 minutes                      | Indispensable |
+| EF-04 | Assistant pas à pas avec barre de   progression et reprise d'un dossier interrompu               | Indispensable |
+| EF-05 | Interface en français ; structure prête   pour d'autres langues                                  | Souhaitable   |
+
+### 4.2 Identification de l'espèce
+
+| ID    | Exigence                                                                                        | Niveau        |
+| ----- | ----------------------------------------------------------------------------------------------- | ------------- |
+| EF-10 | L'IA propose une espèce (avec son nom   commun et scientifique) à partir des photos             | Indispensable |
+| EF-11 | L'agent peut confirmer, corriger ou   choisir une autre espèce dans un référentiel recherchable | Indispensable |
+| EF-12 | Affichage des espèces candidates les plus probables (jusqu’à 3) avec leur niveau de confiance ; cette proposition concerne l’identification botanique, pas le diagnostic phytosanitaire | Indispensable |
+| EF-13 | La correction de l'agent est conservée et   peut servir à améliorer le modèle (avec accord)     | Souhaitable   |
+| EF-14 | Saisie manuelle possible si l'espèce est   absente du référentiel                               | Indispensable |
+
+### 4.3 Capture multi-images
+
+| ID    | Exigence                                                                                            | Niveau        |
+| ----- | --------------------------------------------------------------------------------------------------- | ------------- |
+| EF-20 | Capture guidée de 4 types de photos : vue   d'ensemble, feuilles ou aiguilles, tronc, zone atteinte | Indispensable |
+| EF-21 | Pour chaque type : consigne visuelle   (exemple de cadrage) et possibilité de plusieurs photos      | Indispensable |
+| EF-22 | Analyse multi-images : l'ensemble des   photos d'un même arbre est analysé ensemble                 | Indispensable |
+| EF-23 | Import depuis la galerie possible, avec   conservation de la date et du GPS si disponibles          | Souhaitable   |
+| EF-24 | Annotation de la zone atteinte (cercle,   flèche) sur la photo                                      | Souhaitable   |
+| EF-25 | Compression des images avant envoi, sans   perte d'information utile au diagnostic                  | Indispensable |
+
+### 4.4 Contrôle qualité des photographies
+
+Avant l'analyse, chaque photo est évaluée automatiquement. Si une photo est inexploitable, l'application demande de la reprendre plutôt que de produire une conclusion fragile.
+
+| ID    | Critère         | Contrôle    attendu                 | Message    à l'agent (exemple)                          |
+| ----- | --------------- | ----------------------------------- | ------------------------------------------------------- |
+| EF-30 | Flou            | Image nette ou floue                | « Photo floue, stabilisez le téléphone et   reprenez »  |
+| EF-31 | Distance        | Sujet trop éloigné ou trop proche   | « Rapprochez-vous de la zone atteinte »                 |
+| EF-32 | Angle           | Vue exploitable ou insuffisante     | « Prenez la photo de face, à hauteur du   tronc »       |
+| EF-33 | Lumière         | Image trop sombre ou surexposée     | « Trop sombre : activez le flash ou   changez d'angle » |
+| EF-34 | Organe manquant | Partie nécessaire non photographiée | « Il manque une photo des aiguilles »                   |
+
+Exigences associées : EF-35, le contrôle s'exécute en moins de 2 secondes par photo, y compris sur l'appareil lorsque le réseau est absent (Indispensable) ; EF-36, l'agent peut passer outre un avertissement, ce qui est noté dans le dossier et abaisse la confiance du résultat (Indispensable).
+
+### 4.5 Contextualisation
+
+| ID    | Donnée                                                                     | Source                                             | Niveau        |
+| ----- | -------------------------------------------------------------------------- | -------------------------------------------------- | ------------- |
+| EF-40 | Position GPS (précision affichée)                                          | Capteur du téléphone, corrigeable sur la   carte   | Indispensable |
+| EF-41 | Site (parc, alignement, cimetière, école,   voirie, forêt)                 | Liste de choix                                     | Indispensable |
+| EF-42 | Date et heure                                                              | Automatique                                        | Indispensable |
+| EF-43 | Arrosage (régulier, irrégulier, aucun,   excès visible)                    | Liste de choix                                     | Indispensable |
+| EF-44 | Travaux récents (terrassement, taille,   tranchée, chantier)               | Liste de choix + commentaire                       | Indispensable |
+| EF-45 | Météo récente (sécheresse, canicule, gel,   tempête, pluies)               | Récupération automatique si réseau, sinon   saisie | Indispensable |
+| EF-46 | Historique de l'arbre (signalements et   interventions passés)             | Fiche arbre                                        | Indispensable |
+| EF-47 | Environnement de risque (voirie,   bâtiment, aire de jeux, passage public) | Liste de choix                                     | Indispensable |
+
+Les champs répétitifs sont préremplis à partir de la dernière saisie sur le même site pour limiter la saisie.
+
+### 4.6 Analyse et explication des résultats
+
+| ID    | Exigence                                                                                                                                                                   | Niveau        |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| EF-50 | Production de trois hypothèses diagnostiques principales au maximum, classées et distinctes de la proposition d’identification botanique | Indispensable |
+| EF-51 | Liste des symptômes visuellement   observés, localisés sur les photos                                                                                                      | Indispensable |
+| EF-52 | Pour chaque hypothèse, les indices qui la   soutiennent et ceux qui la contredisent                                                                                        | Indispensable |
+| EF-53 | Hypothèses alternatives écartées, avec la   raison                                                                                                                         | Indispensable |
+| EF-54 | Indice de gravité phytosanitaire (échelle de 1 à 5), distinct du risque de sécurité pour les personnes et les biens | Indispensable |
+| EF-55 | Niveau de confiance du modèle (faible,   moyen, élevé, avec pourcentage)                                                                                                   | Indispensable |
+| EF-56 | Questions complémentaires pour affiner   l'analyse (« Y a-t-il de la sciure au pied ? », « Les palmes centrales   sont-elles atteintes ? ») ; la réponse relance l'analyse | Indispensable |
+| EF-57 | Indice visuel : zones de la photo qui   motivent l'hypothèse (surbrillance)                                                                                                | Indispensable |
+| EF-58 | Formulation prudente : « symptômes   compatibles avec… », jamais de certitude affichée                                                                                     | Indispensable |
+| EF-59 | Confiance, gravité et priorité d'action   affichées séparément, avec une courte définition de chacune                                                                      | Indispensable |
+
+Le niveau de confiance est abaissé automatiquement si une photo est de mauvaise qualité, s'il manque un organe, ou si le contexte est incomplet.
+
+### 4.7 Système de priorisation
+
+| Niveau | Libellé                         | Signification                                                                              | Action    attendue                                      |
+| ------ | ------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------- |
+| Vert   | Suivi                           | Aucun signe de danger immédiat                                                             | Surveillance et nouvelle photo à   programmer           |
+| Orange | Contrôle à programmer           | Symptômes suspects, contrôle   complémentaire ou expertise à organiser                     | Planifier un contrôle dans un délai   défini            |
+| Rouge  | Sécurisation / expertise rapide | Risque pour les personnes ou les biens,   ou suspicion nécessitant une intervention rapide | Sécuriser la zone, alerter le responsable   et l'expert |
+
+•       EF-60 : le rouge peut être déclenché par un risque de sécurité (branche cassée, inclinaison, cavité, champignon de pourriture à la base, proximité d'un passage) indépendamment du diagnostic phytosanitaire (Indispensable).
+
+•       EF-61 : l'agent peut relever la priorité proposée ; l'abaisser exige une justification écrite (Indispensable).
+
+•       EF-62 : chaque priorité est associée à un délai cible (par exemple : rouge sous 24 h, orange sous 15 jours, vert au prochain passage) paramétrable (Indispensable).
+
+•       EF-63 : alerte au responsable et à l'expert à chaque passage en rouge (Indispensable).
+
+### 4.8 Recommandations organisées
+
+Les recommandations sont conditionnelles, proportionnées au niveau de preuve, et classées par catégorie. Un traitement phytopharmaceutique n'est jamais une prescription automatique.
+
+| ID    | Catégorie                  | Exemple                                                          |
+| ----- | -------------------------- | ---------------------------------------------------------------- |
+| EF-70 | Observation complémentaire | Examiner les palmes centrales ou les   rameaux                   |
+| EF-71 | Pratique culturale         | Vérifier l'arrosage et le drainage                               |
+| EF-72 | Biocontrôle                | Étudier une solution autorisée et adaptée                        |
+| EF-73 | Traitement                 | Vérifier les usages autorisés et les   conditions réglementaires |
+| EF-74 | Taille / élagage           | Faire évaluer la nécessité et les   modalités                    |
+| EF-75 | Analyse laboratoire        | Faire confirmer une hypothèse par   prélèvement                  |
+| EF-76 | Surveillance               | Programmer un nouveau contrôle avec photo   datée                |
+
+•       EF-77 : chaque recommandation indique son degré de preuve et à qui revient la décision (Indispensable).
+
+•       EF-78 : toute recommandation de type traitement ou biocontrôle affiche l'avertissement réglementaire et renvoie vers la vérification de l'usage autorisé, de l'AMM, de la période et du cadre applicable (Indispensable).
+
+•       EF-79 : suivi de l'état de chaque recommandation (proposée, acceptée, réalisée, refusée) avec motif (Indispensable).
+
+### 4.9 Validation humaine
+
+| ID    | Exigence                                                                                                                          | Niveau        |
+| ----- | --------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| EF-80 | Chaque diagnostic a un statut : proposé   par l'IA, validé par l'agent, en attente d'expert, validé par l'expert,   rejeté        | Indispensable |
+| EF-81 | L'agent peut valider ou modifier la   proposition de l'IA ; ses modifications sont tracées                                        | Indispensable |
+| EF-82 | L'expert peut valider, corriger ou   rejeter, et ajouter un commentaire ou une demande de complément                              | Indispensable |
+| EF-83 | Aucune intervention irréversible   (abattage, élagage lourd) ne peut être enregistrée comme décidée sans   validation d'un expert | Indispensable |
+| EF-84 | Journal d'audit : auteur, date, ancienne   et nouvelle valeur pour chaque décision                                                | Indispensable |
+
+### 4.10 Fiche arbre et historique
+
+| ID    | Contenu    de la fiche                                                                    | Niveau        |
+| ----- | ----------------------------------------------------------------------------------------- | ------------- |
+| EF-90 | Identifiant unique et stable de l'arbre                                                   | Indispensable |
+| EF-91 | Espèce (et variété si connue)                                                             | Indispensable |
+| EF-92 | Localisation sur carte, site, adresse   approximative                                     | Indispensable |
+| EF-93 | Photographies datées, organisées par type   et par date, comparables côte à côte          | Indispensable |
+| EF-94 | Anomalies détectées                                                                       | Indispensable |
+| EF-95 | Diagnostics successifs avec priorité,   gravité, confiance et validation                  | Indispensable |
+| EF-96 | Interventions réalisées (date, nature,   auteur, résultat)                                | Indispensable |
+| EF-97 | Évolution de l'état (frise chronologique   : amélioration, stable, dégradation)           | Indispensable |
+| EF-98 | Statut actuel du dossier (ouvert, en   surveillance, en attente d'expert, traité, clos)   | Indispensable |
+| EF-99 | Détection des récurrences (même anomalie   répétée sur l'arbre ou sur des arbres voisins) | Indispensable |
+
+Exigences associées : EF-100, recherche d'une fiche par identifiant, espèce, site ou proximité GPS ; EF-101, fusion de doublons (deux fiches pour un même arbre) par le responsable ; EF-102, rappel automatique des contrôles programmés (Souhaitable).
+
+### 4.11 Cartographie et tableau de bord
+
+La carte affiche les signalements géolocalisés, colorés selon la priorité (vert, orange, rouge), avec regroupement des points proches et fiche accessible depuis chaque point.
+
+| ID     | Indicateur    ou fonction                                                                                       | Niveau        |
+| ------ | --------------------------------------------------------------------------------------------------------------- | ------------- |
+| EF-110 | Carte des signalements avec fond de plan,   localisation de l'agent et filtres                                  | Indispensable |
+| EF-111 | Nombre d'arbres suivis                                                                                          | Indispensable |
+| EF-112 | Répartition par espèce                                                                                          | Indispensable |
+| EF-113 | Nombre d'anomalies par type                                                                                     | Indispensable |
+| EF-114 | Répartition par gravité et par priorité                                                                         | Indispensable |
+| EF-115 | Signalements par date (évolution dans le   temps)                                                               | Indispensable |
+| EF-116 | Statut des dossiers (ouverts, en attente   d'expert, clos)                                                      | Indispensable |
+| EF-117 | Récurrence des anomalies                                                                                        | Indispensable |
+| EF-118 | Filtres par espèce, site, anomalie,   période et niveau de priorité, appliqués à la carte et au tableau de bord | Indispensable |
+| EF-119 | Liste des actions en retard (contrôles   non réalisés au-delà du délai)                                         | Souhaitable   |
+
+### 4.12 Exportation et interopérabilité
+
+| ID     | Exigence                                                                                                                      | Niveau        |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| EF-120 | Export PDF : fiche individuelle de   diagnostic (photos, hypothèses, priorité, recommandations, validation,   avertissements) | Indispensable |
+| EF-121 | Export CSV : données structurées et   observations, avec filtres                                                              | Indispensable |
+| EF-122 | API REST documentée (OpenAPI) en lecture,   préparant une connexion à un SIG ou à l'inventaire communal                       | Indispensable |
+| EF-123 | Identifiants stables pour les arbres et   les signalements, jamais réattribués                                                | Indispensable |
+| EF-124 | Export de données géographiques au format   GeoJSON ; schéma compatible PostGIS                                               | Souhaitable   |
+| EF-125 | Authentification de l'API par jeton et   limitation des droits par rôle                                                       | Indispensable |
+
+### 4.13 Fonctionnement hors ligne et synchronisation
+
+Le mode hors ligne est conçu dès le départ. La saisie et la consultation hors ligne sont distinguées de l'analyse IA, qui peut nécessiter une connexion au serveur dans le premier prototype.
+
+| ID     | Exigence                                                                                                          | Niveau        |
+| ------ | ----------------------------------------------------------------------------------------------------------------- | ------------- |
+| EF-130 | Utilisable avec une connexion   irrégulière, sans perte de données                                                | Indispensable |
+| EF-131 | Stockage temporaire local des   observations et des photos (IndexedDB)                                            | Indispensable |
+| EF-132 | Consultation hors ligne des fiches et de   la carte de la zone de travail préchargée                              | Indispensable |
+| EF-133 | Synchronisation automatique au retour du   réseau, avec reprise après coupure                                     | Indispensable |
+| EF-134 | Signalement clair des données en attente   de synchronisation (icône, compteur, liste)                            | Indispensable |
+| EF-135 | Analyse IA mise en file d'attente hors   ligne et lancée à la reconnexion ; l'agent est notifié du résultat       | Indispensable |
+| EF-136 | Gestion des conflits : si une fiche a été   modifiée entre-temps, l'agent choisit quelle version conserver        | Indispensable |
+| EF-137 | Contrôle qualité des photos exécuté sur   l'appareil, sans réseau                                                 | Souhaitable   |
+| EF-138 | Purge des données locales une fois   synchronisées, et protection des données locales (chiffrement, verrouillage) | Indispensable |
+
+## 5. Règles métier
+
+Trois indicateurs indépendants structurent chaque résultat : confiance du modèle, gravité phytosanitaire et priorité d’action. Ils ne doivent jamais être confondus ni fusionnés en un score unique. Le risque de sécurité de l’arbre est évalué séparément et peut, à lui seul, imposer une priorité rouge.
+
+| Indicateur        | Question    à laquelle il répond                  | Échelle                               | Calculé    à partir de                                                                 |
+| ----------------- | ------------------------------------------------- | ------------------------------------- | -------------------------------------------------------------------------------------- |
+| Confiance         | Le modèle est-il sûr de sa proposition ?          | Faible, moyen, élevé (et pourcentage) | Sortie du modèle, qualité des photos,   complétude du contexte, cohérence entre images |
+| Gravité phytosanitaire | Quelles conséquences le symptôme peut-il avoir sur la santé de l’arbre ? | 1 à 5 | Type d’anomalie, étendue, organe atteint, risque de dépérissement |
+| Priorité d'action | Que faut-il faire, et dans quel délai ?           | Vert, orange, rouge                   | Gravité, confiance, risque de sécurité,   environnement (passage public)               |
+
+### 5.1 Règles de priorité
+
+| Règle | Condition                                                                                                                                   | Résultat                                                                             |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| R1    | Risque de sécurité détecté (branche   cassée, fissure profonde, inclinaison, cavité, pourriture à la base) près   d'un passage ou d'un bien | Rouge, quel que soit le diagnostic   phytosanitaire                                  |
+| R2    | Ravageur ou maladie réglementé ou de   lutte obligatoire suspecté (par exemple le charançon rouge du palmier)                               | Rouge ou orange selon la gravité, avec   alerte à l'expert et au responsable         |
+| R3 | Gravité phytosanitaire de 4 ou 5 | Rouge si une action urgente est nécessaire ; sinon orange avec contrôle expert rapide. Une faible confiance conduit à demander une vérification, pas à ignorer un risque potentiel |
+| R4    | Gravité de 2 ou 3 avec confiance moyenne   ou élevée                                                                                        | Orange                                                                               |
+| R5    | Gravité de 1, sans signe de risque                                                                                                          | Vert                                                                                 |
+| R6    | Confiance faible, photos insuffisantes                                                                                                      | Pas de conclusion : demande de nouvelles   photos ou de réponses complémentaires     |
+
+Les seuils exacts et les délais sont paramétrables par l'administrateur et validés avec un expert avant la mise en service.
+
+### 5.2 Règles sur la confiance
+
+•       Si la confiance de la meilleure hypothèse est inférieure à un seuil, l'application affiche « diagnostic incertain » et propose des contrôles complémentaires.
+
+•       Si l'écart entre les deux premières hypothèses est faible, l'application le signale et présente les deux sans en privilégier une.
+
+•       Un diagnostic établi sur une seule photo est toujours présenté comme une hypothèse à confirmer.
+
+•       Si les photos ou les informations disponibles ne permettent pas de départager les hypothèses, l’application peut s’abstenir de proposer un diagnostic classé et demander une nouvelle observation ou un avis expert.
+
+•       Une espèce hors du périmètre du MVP (ni palmier ni pin) déclenche un message : « analyse non prise en charge, signalement enregistré pour expertise ».
+
+### 5.3 Règles sur les recommandations
+
+•       Toute recommandation est conditionnelle (« si l'hypothèse est confirmée… »).
+
+•       Les recommandations de traitement et de biocontrôle renvoient à une vérification de l'usage autorisé, de l'AMM, de la période et du cadre réglementaire ; aucun nom de produit n'est proposé automatiquement dans le MVP.
+
+•       Les mesures irréversibles ne sont jamais présentées comme une action par défaut ; elles sont renvoyées à une évaluation par un expert.
+
+•       Les mesures sanitaires de précaution (isolement, gestion des déchets de taille pour éviter la propagation) peuvent être suggérées, avec validation du responsable.
+
+## 6. Interdits et limites de responsabilité
+
+Ces limites définissent la responsabilité de l'outil. Elles sont des exigences à part entière, testées et vérifiées avant toute mise en service.
+
+| ID    | L'application    ne doit jamais…                                                                                         | Comment    c'est garanti                                                                                                                           |
+| ----- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EI-01 | Promettre un diagnostic certain, en   particulier à partir d'une seule photographie                                      | Formulations prudentes, trois hypothèses,   niveau de confiance affiché, mention « à confirmer »                                                   |
+| EI-02 | Prescrire automatiquement un produit   phytopharmaceutique                                                               | Aucune recommandation de produit dans le   MVP ; vérification obligatoire de l'usage autorisé, de l'AMM, de la période   et du cadre réglementaire |
+| EI-03 | Déclencher ou enregistrer comme décidé un   abattage ou une intervention irréversible sans validation humaine compétente | Blocage fonctionnel : validation d'un   expert exigée, tracée dans le journal d'audit                                                              |
+| EI-04 | Conserver des données inutiles sur les   agents                                                                          | Minimisation : seules les données   nécessaires (identité professionnelle, rôle, actions) sont collectées                                          |
+| EI-05 | Conserver durablement des photographies   de personnes ou de plaques d'immatriculation                                   | Détection et floutage automatiques avant   stockage durable ; suppression de l'original non flouté                                                 |
+| EI-06 | Conclure à partir de photos   inexploitables                                                                             | Contrôle qualité et demande de reprise                                                                                                             |
+| EI-07 | Masquer l'incertitude                                                                                                    | Affichage permanent de la confiance et   des hypothèses alternatives                                                                               |
+| EI-08 | Effacer ou modifier l'historique sans   trace                                                                            | Journal d'audit non modifiable                                                                                                                     |
+
+### 6.1 Avertissement affiché à l'utilisateur
+
+Chaque résultat et chaque export PDF comportent un avertissement : l'analyse est une aide à la décision, elle ne remplace pas l'expertise d'un professionnel, et aucune intervention irréversible ou traitement ne doit être engagé sans validation humaine et vérification réglementaire.
+
+### 6.2 Protection de la vie privée
+
+•       Floutage automatique des visages et des plaques ; contrôle manuel possible par l'agent avant envoi.
+
+•       Pas de suivi permanent de la position de l'agent : le GPS n'est lu qu'au moment de la saisie.
+
+•       Durées de conservation définies (par exemple : photos brutes non floutées supprimées après traitement ; signalements conservés selon la politique de la collectivité).
+
+•       Droit d'accès, de rectification et de suppression des données personnelles des agents.
+
+## 7. Exigences non fonctionnelles
+
+| ID     | Domaine         | Exigence                                                                                                                             | Cible    indicative        |
+| ------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| ENF-01 | Performance     | Temps d'affichage d'un écran courant                                                                                                 | Moins de 2 s sur réseau 4G |
+| ENF-02 | Performance     | Temps de retour de l'analyse IA (photos   reçues, réseau disponible)                                                                 | Moins de 30 s              |
+| ENF-03 | Performance     | Envoi de 4 à 8 photos compressées                                                                                                    | Moins de 1 min sur 4G      |
+| ENF-04 | Disponibilité   | Disponibilité du service en heures   ouvrées                                                                                         | 99 % au minimum            |
+| ENF-05 | Fiabilité       | Aucune perte de données saisies hors   ligne, même après redémarrage du téléphone                                                    | 0 perte                    |
+| ENF-06 | Sécurité        | Chiffrement des échanges (HTTPS / TLS) et   des données stockées                                                                     | Obligatoire                |
+| ENF-07 | Sécurité        | Authentification forte pour les rôles   responsable, expert et administrateur ; mots de passe robustes ; verrouillage   après échecs | Obligatoire                |
+| ENF-08 | Sécurité        | Protection contre les failles courantes   (OWASP Top 10) ; contrôle des fichiers envoyés                                             | Obligatoire                |
+| ENF-09 | Confidentialité | Conformité RGPD : minimisation, finalité,   durées de conservation, registre des traitements                                         | Obligatoire                |
+| ENF-10 | Traçabilité     | Journal d'audit de toutes les décisions   et modifications                                                                           | Obligatoire                |
+| ENF-11 | Ergonomie       | Utilisation avec des gants, en plein   soleil, d'une main ; contraste élevé                                                          | Obligatoire                |
+| ENF-12 | Accessibilité   | Respect des bonnes pratiques RGAA / WCAG   2.1 niveau AA pour l'interface                                                            | Souhaitable                |
+| ENF-13 | Compatibilité   | Chrome, Safari, Edge, Firefox récents ;   Android et iOS ; écrans de 360 px et plus                                                  | Obligatoire                |
+| ENF-14 | Frugalité       | Consommation de données et de batterie   maîtrisée ; photos compressées                                                              | Souhaitable                |
+| ENF-15 | Évolutivité     | Ajout de nouvelles espèces et de nouveaux   modèles IA sans refonte de l'application                                                 | Obligatoire                |
+| ENF-16 | Maintenabilité  | Code documenté, tests automatisés,   déploiement reproductible                                                                       | Obligatoire                |
+| ENF-17 | Sauvegarde      | Sauvegardes quotidiennes, restauration   testée                                                                                      | Obligatoire                |
+| ENF-18 | Qualité de l'IA | Évaluation du modèle sur un jeu de test   indépendant, suivi des erreurs et des corrections des agents                               | Obligatoire                |
+| ENF-19 | Sobriété        | Choix de modèles et d'hébergement   proportionnés à l'usage (impact environnemental)                                                 | Souhaitable                |
+
+Les cibles sont indicatives et à valider avec la collectivité avant le développement.
+
+## 8. Modèle de données principal
+
+Les identifiants sont des UUID stables, jamais réattribués. Les coordonnées sont stockées en géométrie PostGIS (WGS 84).
+
+| Entité          | Rôle                                                       | Champs    principaux                                                                                                                          |
+| --------------- | ---------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Utilisateur     | Compte d'un agent, responsable, expert ou   administrateur | id, nom, rôle, périmètre, statut (aucune   donnée inutile)                                                                                    |
+| Site            | Lieu de rattachement                                       | id, nom, type de site, géométrie                                                                                                              |
+| Espèce          | Référentiel des espèces                                    | id, nom commun, nom scientifique, groupe   (palmier, pin…)                                                                                    |
+| Arbre           | Fiche arbre                                                | id, espèce, site, position, statut, date   de création, signalements liés                                                                     |
+| Signalement     | Observation datée d'un arbre                               | id, arbre, auteur, date, position GPS et   précision, contexte, statut de synchronisation, priorité retenue                                   |
+| Contexte        | Données de contextualisation                               | arrosage, travaux récents, météo récente,   environnement de risque                                                                           |
+| Photo           | Image d'un signalement                                     | id, signalement, type (ensemble, feuilles   ou aiguilles, tronc, zone atteinte), date, résultat du contrôle qualité,   indicateur de floutage |
+| Analyse         | Résultat de l'IA                                           | id, signalement, version du modèle,   espèce proposée, confiance, gravité, date                                                               |
+| Hypothèse       | Une des trois hypothèses                                   | id, analyse, rang, libellé, confiance,   indices pour et contre, hypothèses alternatives                                                      |
+| Recommandation  | Mesure proposée                                            | id, analyse, catégorie, texte, niveau de   preuve, état (proposée, acceptée, réalisée, refusée), motif                                        |
+| Validation      | Décision humaine                                           | id, signalement, validateur, rôle,   décision, commentaire, date                                                                              |
+| Intervention    | Action réalisée sur l'arbre                                | id, arbre, nature, date, auteur,   résultat, irréversible (oui ou non), validation liée                                                       |
+| Journal d'audit | Trace des actions                                          | id, utilisateur, action, objet, ancienne   et nouvelle valeur, date                                                                           |
+
+Relations principales : un arbre possède plusieurs signalements ; un signalement possède plusieurs photos, une ou plusieurs analyses et des validations ; une analyse possède trois hypothèses et plusieurs recommandations ; une intervention est rattachée à un arbre et, si elle est irréversible, à une validation d'expert.
+
+## 9. Critères d'acceptation, tests et indicateurs
+
+Le MVP est accepté lorsqu'un agent peut réaliser un diagnostic complet de palmier et de pin, sur le terrain, avec une connexion irrégulière, et que les interdits de la section 6 sont vérifiés.
+
+### 11.1 Critères d'acceptation
+
+| ID    | Critère                                                                                                                                | Mode    de vérification         |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| CA-01 | Un parcours complet (identifier à suivre)   est réalisable en moins de 5 minutes sur smartphone                                        | Test avec 5 agents              |
+| CA-02 | Une photo floue, trop sombre ou mal   cadrée est refusée avec un message de reprise                                                    | Jeu de photos de test           |
+| CA-03 | Un signalement créé sans réseau est   synchronisé sans perte au retour du réseau                                                       | Test en mode avion              |
+| CA-04 | Les trois hypothèses, les indices, la   confiance, la gravité et la priorité sont affichés séparément                                  | Recette fonctionnelle           |
+| CA-05 | Un risque de sécurité déclenche le rouge   même si le diagnostic phytosanitaire est vert                                               | Cas de test dédiés              |
+| CA-06 | Aucun nom de produit phytopharmaceutique   n'est proposé ; l'avertissement réglementaire est présent                                   | Revue des écrans et des exports |
+| CA-07 | Un abattage ne peut pas être enregistré   sans validation d'un expert                                                                  | Test des droits                 |
+| CA-08 | Visages et plaques sont floutés dans les   photos stockées                                                                             | Jeu d'images de test            |
+| CA-09 | Les exports PDF et CSV contiennent toutes   les données prévues ; l'API renvoie les arbres et signalements avec   identifiants stables | Recette d'exports               |
+| CA-10 | La carte et le tableau de bord se   filtrent par espèce, site, anomalie, période et priorité                                           | Recette fonctionnelle           |
+
+### 11.2 Qualité de l'IA
+
+•       Jeu de test constitué de photos annotées par des experts, distinct du jeu d'entraînement, avec des cas difficiles et des arbres sains.
+
+•       Indicateurs suivis : exactitude de l'espèce, exactitude du diagnostic dans les trois premières hypothèses, taux de photos refusées à raison, taux de faux négatifs sur les cas graves.
+
+•       Priorité à la réduction des faux négatifs sur les cas graves, quitte à accepter davantage de contrôles inutiles.
+
+•       Étalonnage de la confiance : une confiance de 80 % doit correspondre à environ 80 % de diagnostics justes.
+
+### 11.3 Types de tests
+
+•       Tests unitaires et d'intégration sur le moteur de règles et l'API.
+
+•       Tests hors ligne et de synchronisation (coupures, doublons, conflits).
+
+•       Tests terrain sur plusieurs sites, avec des agents, en conditions réelles (soleil, pluie, réseau faible).
+
+•       Tests de sécurité et de confidentialité.
+
+•       Tests d'utilisabilité : observation de 5 à 8 agents.
+
+### 11.4 Indicateurs de réussite du pilote
+
+•       Part des signalements complets (4 photos conformes, contexte renseigné).
+
+•       Taux d'accord entre l'agent, l'IA et l'expert.
+
+•       Délai moyen entre signalement et décision.
+
+•       Satisfaction des agents.
+
+## 10. Risques, décisions à prendre et évolutions
+
+### 12.1 Risques
+
+| Risque                                                               | Impact                                        | Mesure                                                                                                                       |
+| -------------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Manque de photos annotées par des experts   pour entraîner le modèle | Diagnostic peu fiable                         | Partenariat avec des arboristes et des   pépiniéristes, jeux de données publics, périmètre limité aux palmiers et aux   pins |
+| Confusion de symptômes entre maladies,   carences et stress hydrique | Faux diagnostics                              | Trois hypothèses, questions   complémentaires, contexte (arrosage, travaux, météo), validation d'un expert                   |
+| Faux négatif sur un cas grave                                        | Risque pour les personnes ou la   propagation | Règles de sécurité indépendantes du   modèle, seuils prudents, priorité rouge déclenchable à la main                         |
+| Complexité du mode hors ligne et de la   synchronisation             | Perte ou doublons de données                  | Conception dès la phase 1, tests de   coupure, gestion des conflits                                                          |
+| Photos de personnes ou de plaques                                    | Non-conformité RGPD                           | Floutage automatique, suppression des   originaux, formation des agents                                                      |
+| Excès de confiance des agents envers l'IA                            | Décisions non vérifiées                       | Formulation prudente, validation humaine,   formation                                                                        |
+| Périmètre trop large                                                 | Retard du prototype                           | Découpage en phases, MVP limité à deux   cas prioritaires                                                                    |
+| Évolution de la réglementation   phytosanitaire                      | Recommandations obsolètes                     | Aucune prescription automatique,   référentiel réglementaire mis à jour par un expert                                        |
+
+### 12.2 Décisions à prendre
+
+Ces choix conditionnent l'interface, les responsabilités et le budget. Le présent cahier des charges retient une hypothèse par défaut, à confirmer.
+
+| Décision                          | Options                                                                                                                 | Hypothèse    retenue ici                                                                          |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Qui valide le diagnostic final ?  | Agent seul ; expert obligatoire pour les   cas sensibles ; agent pour les observations et expert pour les cas complexes | L'agent valide les observations, l'expert   valide les cas complexes et les diagnostics sensibles |
+| Quels utilisateurs ?              | Un agent par compte sans équipe ;   plusieurs agents, responsables et experts avec des droits différents                | Plusieurs rôles avec droits différents                                                            |
+| Où héberger les données ?         | Serveur cloud sécurisé ; serveur interne   de la collectivité ; architecture hybride                                    | À décider ; cloud sécurisé en France ou   dans l'Union européenne recommandé pour le prototype    |
+| Source des données d'entraînement | Jeux publics, photos de la collectivité,   partenariat avec un expert                                                   | À décider                                                                                         |
+| Réglementation à intégrer         | Liste d'organismes réglementés,   vérification des usages autorisés                                                     | À valider avec un expert phytosanitaire                                                           |
+
+### 12.3 Évolutions futures (hors MVP)
+
+•       Application mobile native et analyse IA embarquée sur le téléphone pour un fonctionnement hors ligne complet.
+
+•       Extension à d'autres espèces d'arbres, d'arbustes et de plantes.
+
+•       Connexion effective à un SIG et à l'inventaire communal (GeoJSON, services standards).
+
+•       Aide à la vérification des usages autorisés en consultant une base de produits homologués.
+
+•       Détection de zones à risque à partir de la récurrence et de la proximité des signalements.
+
+•       Intégration d'images aériennes, de drones ou de capteurs.
+
+•       Notifications et planification des tournées d'agents.
