@@ -408,3 +408,22 @@ export async function validerVisite(
     arbre: await arbreAvecPhoto(arbre),
   };
 }
+
+/**
+ * Pour l'analyse IA : la position de l'arbre et les photos d'une visite, téléchargées depuis le bucket privé.
+ * null si la visite n'existe pas.
+ */
+export async function photosPourAnalyse(arbreId: string, visiteId: string) {
+  const [arbre, visite] = await Promise.all([lireLigneArbre(arbreId), lireLigneVisite(arbreId, visiteId)]);
+  if (!arbre || !visite) return null;
+
+  const stockage = getSupabase().storage.from(BUCKET);
+  const photos = await Promise.all(
+    visite.photos.map(async (p) => {
+      const { data, error } = await stockage.download(p.chemin);
+      if (error) throw error;
+      return { organe: p.organe, fichier: data };
+    })
+  );
+  return { statut: visite.statut, lat: arbre.lat, lng: arbre.lng, photos };
+}
