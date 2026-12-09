@@ -1,0 +1,28 @@
+/* Couleur des cercles de la carte : uniquement via les variables d'urgence (AGENTS.md).
+   Les règles CSS l'emportent sur les attributs stroke/fill que Leaflet écrit sur le SVG. */
+.arbre {
+  stroke-width: 2;
+  fill-opacity: 0.75;
+}
+.arbre-vert {
+  stroke: var(--urgence-vert);
+  fill: var(--urgence-vert);
+}
+.arbre-orange {
+  stroke: var(--urgence-orange);
+  fill: var(--urgence-orange);
+}
+.arbre-rouge {
+  stroke: var(--urgence-rouge);
+  fill: var(--urgence-rouge);
+}
+/* Arbre choisi dans la liste : contour épais de la couleur du texte. */
+.arbre-selection {
+  stroke: var(--foreground);
+  stroke-width: 3;
+  fill-opacity: 0.95;
+}
+.arbre-inconnu {
+  stroke: var(--muted-foreground);
+  fill: var(--muted-foreground);
+}
