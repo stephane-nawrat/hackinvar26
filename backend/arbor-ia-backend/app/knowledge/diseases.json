@@ -1,0 +1,58 @@
+[
+    {
+        "id": "D001",
+        "name": "Charançon rouge du palmier",
+        "category": "pest",
+        "species": [
+            "palmier",
+            "phoenix",
+            "canariensis"
+        ],
+        "symptoms": {
+            "crown_damage": 3,
+            "trunk_damage": 2,
+            "pest_signs": 2
+        },
+        "recommendations": [
+            "Demander une inspection spécialisée",
+            "Signaler le cas au service des espaces verts"
+        ],
+        "source": "https://gd.eppo.int/taxon/RHYCFE/datasheet"
+    },
+    {
+        "id": "D002",
+        "name": "Processionnaire du pin",
+        "category": "pest",
+        "species": [
+            "pin",
+            "pinus"
+        ],
+        "symptoms": {
+            "crown_damage": 2,
+            "pest_signs": 3
+        },
+        "recommendations": [
+            "Éviter tout contact avec les chenilles",
+            "Demander une inspection spécialisée"
+        ],
+        "source": "https://uefm.paca.hub.inrae.fr/entomologie-et-biocontrole/insectes-modeles/la-processionnaire-du-pin"
+    },
+    {
+        "id": "D003",
+        "name": "Stress hydrique",
+        "category": "environmental",
+        "species": [
+            "all"
+        ],
+        "symptoms": {
+            "leaf_drying": 3,
+            "dead_branches": 2
+        },
+        "recommendations": [
+            "Vérifier l'humidité du sol",
+            "Consulter l'historique des arrosages",
+            "Vérifier les précipitations récentes"
+        ],
+        "source": "https://apps.extension.umn.edu/garden/diagnose/plant/deciduous/oak/leavesbrownedges.html"
+    }
+]

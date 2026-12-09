@@ -1,0 +1,17 @@
+.venv/
+.env
+
+__pycache__/
+*.pyc
+*.pyo
+
+*.db
+uploads/
+
+.pytest_cache/
+.ipynb_checkpoints/
+
+ml/trained_models/
+
+.vscode/
+.idea/
