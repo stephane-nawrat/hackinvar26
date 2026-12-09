@@ -339,6 +339,28 @@ La démo coche les cinq critères du cahier des charges, dans l'ordre où le jur
 - [ ] Quels délais d'intervention correspondent à orange et à rouge dans votre organisation ?
 - [ ] Avez-vous un inventaire ou un SIG existant, et dans quel format ?
 
+Validation des connaissances
+- [ ] Qui peut relire nos fiches cet après-midi, même 15 minutes ?
+- [ ] Qui, dans la commune ou à l'extérieur, possède les compétences nécessaires pour valider nos hypothèses phytosanitaires ?
+- [ ] Quelles autres maladies ou anomalies des palmiers et des pins devons-nous absolument prendre en compte ?
+      
+Gestion des alertes et interventions
+- [ ] Quels délais d'intervention correspondent à orange et à rouge dans votre organisation ?
+- [ ] Qui doit être alerté lorsqu'un diagnostic est classé rouge ?
+- [ ] Qui est habilité à confirmer le diagnostic et à décider d'une intervention ?
+- [ ] Existe-t-il des interventions qui ne doivent jamais être proposées sans validation humaine ?
+      
+Cartographie et utilisation sur le terrain
+- [ ] Avez-vous un inventaire ou un SIG existant, et dans quel format ?
+- [ ] Chaque arbre possède-t-il déjà un identifiant ou une référence permettant de le retrouver ?
+- [ ] Les agents disposent-ils de smartphones professionnels pour utiliser l'application sur le terrain ?
+- [ ] Certaines zones de la commune présentent-elles des problèmes de réseau mobile ?
+      
+Priorités du prototype
+- [ ] Quelles fonctionnalités sont indispensables pour la première version d'Arbor'IA ?
+- [ ] Souhaitez-vous que l'agent puisse corriger les observations de l'IA si elles sont incorrectes ?
+- [ ] Que doit afficher l'application lorsqu'elle ne parvient pas à établir un diagnostic suffisamment fiable ?
+      
 ### Pistes pour la feuille de route à 3–6 mois
 
 - **Mois 1–2** : pilote avec 2–3 agents sur les palmiers du front de mer ; fiches relues par un arboriste ; comptes agents.
