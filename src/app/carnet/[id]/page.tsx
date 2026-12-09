@@ -3,12 +3,13 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { ArrowLeftIcon, CheckCircleIcon, ImageIcon, RobotIcon } from "@phosphor-icons/react/ssr";
+import { ArrowLeftIcon, CheckCircleIcon, ImageIcon, WarningIcon } from "@phosphor-icons/react/ssr";
 import { z } from "zod";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { lireCarnet, type Arbre, type Etat, type StatutVisite, type Visite } from "@/lib/carnet/depot";
+import { BlocAnalyse, lireAnalyse } from "./AnalyseIA";
 import { MiniCarte } from "./MiniCarte";
 
 export const metadata = { title: "Fiche arbre · Arbor'IA" };
@@ -72,7 +73,11 @@ async function Fiche({ params }: { params: Promise<{ id: string }> }) {
 
   return (
     <>
-      <Identite arbre={carnet.arbre} nbVisites={carnet.visites.length} />
+      <Identite
+        arbre={carnet.arbre}
+        nbVisites={carnet.visites.length}
+        expertRequis={lireAnalyse(carnet.visites[0]?.analyse)?.expertRequis ?? false}
+      />
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Carnet de santé</h2>
         {carnet.visites.length === 0 ? (
@@ -94,9 +99,39 @@ async function Fiche({ params }: { params: Promise<{ id: string }> }) {
 }
 
 // ---------------------------------------------------------------------------
+// Escalade : visible dès qu'un arbre est rouge ou que la dernière analyse demande un expert
+// (cas grave, ambigu ou réglementé). Jamais d'abattage ni de produit proposé ici.
+// ---------------------------------------------------------------------------
+function Escalade({ rouge }: { rouge: boolean }) {
+  return (
+    <div
+      role="alert"
+      className={`flex gap-3 rounded-lg border-2 p-3 text-sm ${rouge ? "border-urgence-rouge" : "border-urgence-orange"}`}
+    >
+      <WarningIcon className={`mt-0.5 size-5 shrink-0 ${rouge ? "text-urgence-rouge" : "text-urgence-orange"}`} />
+      <div>
+        <p className="font-semibold">{rouge ? "Escalade : intervention prioritaire" : "Avis d'un expert requis"}</p>
+        {rouge ? (
+          <ul className="list-disc pl-5">
+            <li>Sécuriser la zone sous l&apos;arbre (balisage, accès limité).</li>
+            <li>Alerter le service compétent.</li>
+            <li>Expertise arboricole requise avant toute intervention.</li>
+          </ul>
+        ) : (
+          <p>Cas ambigu ou réglementé : faire confirmer le diagnostic par un expert ou le service compétent.</p>
+        )}
+        <p className="mt-1 text-xs text-muted-foreground">
+          Aucune intervention irréversible ni traitement sans validation humaine et vérification réglementaire.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Fiche d'identité
 // ---------------------------------------------------------------------------
-function Identite({ arbre, nbVisites }: { arbre: Arbre; nbVisites: number }) {
+function Identite({ arbre, nbVisites, expertRequis }: { arbre: Arbre; nbVisites: number; expertRequis: boolean }) {
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-col gap-4 sm:flex-row">
@@ -141,6 +176,7 @@ function Identite({ arbre, nbVisites }: { arbre: Arbre; nbVisites: number }) {
           </dl>
         </div>
       </div>
+      {(arbre.etat === "rouge" || expertRequis) && <Escalade rouge={arbre.etat === "rouge"} />}
       <MiniCarte
         arbre={{
           id: arbre.id,
@@ -160,27 +196,8 @@ function Identite({ arbre, nbVisites }: { arbre: Arbre; nbVisites: number }) {
 // ---------------------------------------------------------------------------
 // Une visite du carnet de santé
 // ---------------------------------------------------------------------------
-/**
- * Ce que l'IA a proposé, quel que soit le format (backend Python ou contrats.ts) :
- * le résumé (rapport final de préférence) et l'urgence proposée.
- */
-function propositionIA(analyse: unknown): { resume: string | null; urgence: Etat | null } {
-  const a = (analyse ?? {}) as {
-    decision?: { summary?: string; urgency?: string } | null;
-    vision?: { summary?: string };
-    explication?: string | null;
-    resultat?: { couleur?: string };
-  };
-  const texte = a.decision?.summary ?? a.vision?.summary ?? a.explication ?? null;
-  const brute = a.decision?.urgency ?? a.resultat?.couleur;
-  const urgence = ({ green: "vert", orange: "orange", red: "rouge", vert: "vert", rouge: "rouge" } as const)[
-    brute as "green"
-  ] ?? null;
-  return { resume: texte ? texte.trim() : null, urgence };
-}
-
 function CarteVisite({ visite }: { visite: Visite }) {
-  const { resume, urgence } = propositionIA(visite.analyse);
+  const analyse = lireAnalyse(visite.analyse);
   return (
     <Card>
       <CardHeader>
@@ -210,22 +227,7 @@ function CarteVisite({ visite }: { visite: Visite }) {
           {LIBELLE_REPONSE[visite.contexte.travaux]}.
         </p>
 
-        {(resume || urgence) && (
-          <div className="rounded-md bg-muted p-3 text-sm">
-            <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <RobotIcon className="size-4" />
-              Proposé par l&apos;IA, à confirmer par l&apos;agent
-            </p>
-            {urgence && (
-              <p className="mb-1 flex items-center gap-1.5 font-medium">
-                Urgence proposée :
-                <span className={`size-2.5 rounded-full ${PASTILLE[urgence]}`} aria-hidden />
-                {LIBELLE_ETAT[urgence]}
-              </p>
-            )}
-            {resume && <p className="line-clamp-4">{resume}</p>}
-          </div>
-        )}
+        {analyse && <BlocAnalyse analyse={analyse} />}
 
         {visite.decision && (
           <div className="flex items-start gap-2 rounded-md border p-3 text-sm">
