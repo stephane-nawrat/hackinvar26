@@ -1,22 +1,32 @@
 from fastapi import FastAPI
-from app.api.weather import router as weather_router
 
 from app.core.config import settings
-from app.api.analysis import router as analysis_router
 
+from app.api.analysis import router as analysis_router
+from fastapi.middleware.cors import CORSMiddleware
 
 app = FastAPI(
+
     title=settings.APP_NAME,
+
     description=(
-        "Assistant intelligent de santé arboricole "
-        "pour les espaces verts de Sainte-Maxime."
+        "Assistant intelligent d'analyse et "
+        "de prédiction sanitaire arboricole."
     ),
-    version="0.1.0"
+
+    version="1.0.0"
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "*"
+    ],
+    allow_credentials=False,
+    allow_methods=["*"],
+    allow_headers=["*"]
 )
 
-
 app.include_router(analysis_router)
-app.include_router(weather_router)
 
 
 @app.get("/")
