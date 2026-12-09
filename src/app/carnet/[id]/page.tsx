@@ -160,15 +160,27 @@ function Identite({ arbre, nbVisites }: { arbre: Arbre; nbVisites: number }) {
 // ---------------------------------------------------------------------------
 // Une visite du carnet de santé
 // ---------------------------------------------------------------------------
-/** Résumé de l'analyse IA, quel que soit le format (backend Python ou contrats.ts). */
-function resumeAnalyse(analyse: unknown): string | null {
-  const a = (analyse ?? {}) as { vision?: { summary?: string }; explication?: string | null };
-  const texte = a.vision?.summary ?? a.explication ?? null;
-  return texte ? texte.trim() : null;
+/**
+ * Ce que l'IA a proposé, quel que soit le format (backend Python ou contrats.ts) :
+ * le résumé (rapport final de préférence) et l'urgence proposée.
+ */
+function propositionIA(analyse: unknown): { resume: string | null; urgence: Etat | null } {
+  const a = (analyse ?? {}) as {
+    decision?: { summary?: string; urgency?: string } | null;
+    vision?: { summary?: string };
+    explication?: string | null;
+    resultat?: { couleur?: string };
+  };
+  const texte = a.decision?.summary ?? a.vision?.summary ?? a.explication ?? null;
+  const brute = a.decision?.urgency ?? a.resultat?.couleur;
+  const urgence = ({ green: "vert", orange: "orange", red: "rouge", vert: "vert", rouge: "rouge" } as const)[
+    brute as "green"
+  ] ?? null;
+  return { resume: texte ? texte.trim() : null, urgence };
 }
 
 function CarteVisite({ visite }: { visite: Visite }) {
-  const resume = resumeAnalyse(visite.analyse);
+  const { resume, urgence } = propositionIA(visite.analyse);
   return (
     <Card>
       <CardHeader>
@@ -198,13 +210,20 @@ function CarteVisite({ visite }: { visite: Visite }) {
           {LIBELLE_REPONSE[visite.contexte.travaux]}.
         </p>
 
-        {resume && (
+        {(resume || urgence) && (
           <div className="rounded-md bg-muted p-3 text-sm">
             <p className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <RobotIcon className="size-4" />
               Proposé par l&apos;IA, à confirmer par l&apos;agent
             </p>
-            <p className="line-clamp-4">{resume}</p>
+            {urgence && (
+              <p className="mb-1 flex items-center gap-1.5 font-medium">
+                Urgence proposée :
+                <span className={`size-2.5 rounded-full ${PASTILLE[urgence]}`} aria-hidden />
+                {LIBELLE_ETAT[urgence]}
+              </p>
+            )}
+            {resume && <p className="line-clamp-4">{resume}</p>}
           </div>
         )}
 

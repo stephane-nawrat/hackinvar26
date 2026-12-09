@@ -110,3 +110,20 @@ npx tsx --env-file=.env.local scripts/test-visite.ts --nettoyer
 ```
 
 Le matériel de test (4 photos JPEG, analyse d'exemple au format du backend Python) est dans `scripts/fixtures/`.
+
+### Test réel avec le backend Python (machine qui a la clé OpenAI)
+
+1. Lancer Next.js (`npm run dev`) et le backend Python sur le port 8000 (voir `backend/arbor-ia-backend/README.md`).
+2. Préparer 4 vraies photos d'un même arbre dans un dossier, nommées `ensemble.jpg`, `feuilles.jpg`, `tronc.jpg`,
+   `zone.jpg`. Le Carnet n'accepte que du JPEG de 1 Mo maximum ; pour convertir et réduire une photo (HEIC compris) :
+   `sips -s format jpeg -s formatOptions 70 -Z 1600 PHOTO.HEIC --out ensemble.jpg`
+3. Lancer le test :
+
+```bash
+PHOTOS=/chemin/vers/le/dossier npx tsx scripts/test-visite.ts --ia
+```
+
+Le script envoie les photos au backend Python, enregistre sa **vraie** réponse dans la visite, puis valide avec
+l'urgence proposée par l'IA. Il affiche le temps de réponse de l'IA et le lien de la fiche, où l'on voit l'urgence
+proposée et la décision de l'agent. Si le backend Python échoue, la visite reste enregistrée en statut `erreur`
+(mode dégradé) et le script affiche la raison.

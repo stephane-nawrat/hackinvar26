@@ -25,5 +25,11 @@
   },
   "warnings": [
     "Analyse de test : réponse simulée, aucune IA appelée."
-  ]
+  ],
+  "decision": {
+    "health_status": "stressed",
+    "urgency": "orange",
+    "summary": "Cavités anciennes sur le tronc, sans signe de ravageur visible. Contrôle rapproché conseillé pour vérifier la solidité du tronc ; expertise arboricole à confirmer.",
+    "requires_expert_validation": true
+  }
 }
