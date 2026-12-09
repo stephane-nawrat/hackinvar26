@@ -74,10 +74,13 @@ Versionner un `.env.example` avec les mêmes noms et des valeurs vides. Aucune v
 Une personne initialise et pousse sur `main` ; les autres clonent ensuite.
 
 ```bash
-cd ~/workspace/pro/hackinvar26
-mv README.md /tmp/README.md   # create-next-app refuse un dossier non vide
+cd ~/workspace/pro/hackinvar26-arboria
+# create-next-app refuse un dossier non vide : on déplace temporairement les fichiers existants
+mkdir -p /tmp/arboria-keep
+mv README.md AGENTS.md CLAUDE.md documentation /tmp/arboria-keep/
 npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --import-alias "@/*"
-mv /tmp/README.md README.md
+mv /tmp/arboria-keep/* .
+ls   # vérifier que README.md, AGENTS.md, CLAUDE.md et documentation/ sont revenus
 ```
 
 ### shadcn/ui
@@ -763,7 +766,7 @@ Pour chaque dossier : envoyer les photos à `/api/signalements` (avec une positi
 - Fusion par Pull Request ; on teste la caméra sur l'URL de prévisualisation Vercel de la PR.
 - Commits courts et fréquents ; `git pull --rebase` avant de pousser.
 - Personne ne pousse directement sur `main` après l'étape 1.
-- Clone avec l'alias SSH du compte pro : `git clone git@github-pro:stephane-nawrat/hackinvar26.git`.
+- Clone avec l'alias SSH du compte pro : `git clone git@github-pro:stephane-nawrat/hackinvar26-arboria.git`.
 
 ### Dépannage
 
