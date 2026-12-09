@@ -1,0 +1,29 @@
+{
+  "location": {
+    "latitude": 43.3105,
+    "longitude": 6.6345
+  },
+  "vision": {
+    "identification": {
+      "common_name": "Olivier",
+      "scientific_name": "Olea europaea",
+      "family": "Oleaceae",
+      "confidence": "high"
+    },
+    "image_quality": {
+      "usable": true,
+      "images_analyzed": 4,
+      "issues": [],
+      "missing_views": []
+    },
+    "summary": "Tronc ancien et noueux avec de larges cavités, probablement liées à l'âge. Couronne relativement dense, sans jaunissement ni dessèchement notable. Aucun signe clair de ravageur ou de champignon, mais des photos rapprochées des feuilles et du tronc permettraient de confirmer."
+  },
+  "diagnosis": {
+    "species": "Olea europaea",
+    "hypotheses": [],
+    "requires_expert_validation": true
+  },
+  "warnings": [
+    "Analyse de test : réponse simulée, aucune IA appelée."
+  ]
+}
