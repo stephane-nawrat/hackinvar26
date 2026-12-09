@@ -149,3 +149,262 @@ export async function creerArbre(entree: { lat: number; lng: number; nom?: strin
   }
   return versArbre(data);
 }
+
+// ===========================================================================
+// Visites (carnet de santé) et photos
+// ===========================================================================
+export const ORGANES = ["ensemble", "feuilles", "tronc", "zone"] as const;
+export type Organe = (typeof ORGANES)[number];
+export type StatutVisite = "a_analyser" | "a_valider" | "validee" | "erreur";
+export type Contexte = { arrosage: "oui" | "non" | "ne_sait_pas"; travaux: "oui" | "non" | "ne_sait_pas" };
+export type Photo = { organe: Organe; chemin: string; url: string | null };
+export type Decision = {
+  par: string;
+  couleurRetenue: Couleur;
+  actionsRetenues: string[];
+  commentaire: string | null;
+  a: string;
+};
+
+export type Visite = {
+  id: string;
+  arbreId: string;
+  creeLe: string;
+  statut: StatutVisite;
+  photos: Photo[];
+  contexte: Contexte;
+  // L'analyse du Back IA est stockée telle quelle (colonne analyse_ia) : le Carnet ne l'interprète pas.
+  analyse: unknown;
+  corrections: unknown[];
+  resultatFinal: unknown;
+  decision: Decision | null;
+  erreur: string | null;
+};
+
+type LigneVisite = {
+  id: string;
+  arbre_id: string;
+  cree_le: string;
+  statut: StatutVisite;
+  photos: { organe: Organe; chemin: string }[];
+  contexte: Contexte;
+  analyse_ia: unknown;
+  corrections: unknown[];
+  resultat_final: unknown;
+  decision: Decision | null;
+  erreur: string | null;
+};
+
+const BUCKET = "photos";
+const DUREE_URL_S = 600; // URL signée valable 10 minutes (ARCHITECTURE.md)
+
+/** Crée des URL signées de courte durée pour une liste de chemins du bucket privé. */
+async function urlsSignees(chemins: string[]): Promise<Map<string, string>> {
+  if (chemins.length === 0) return new Map();
+  const { data, error } = await getSupabase().storage.from(BUCKET).createSignedUrls(chemins, DUREE_URL_S);
+  if (error) throw error;
+  const urls = new Map<string, string>();
+  for (const d of data) if (d.path && d.signedUrl) urls.set(d.path, d.signedUrl);
+  return urls;
+}
+
+function versVisite(l: LigneVisite, urls: Map<string, string>): Visite {
+  return {
+    id: l.id,
+    arbreId: l.arbre_id,
+    creeLe: l.cree_le,
+    statut: l.statut,
+    photos: l.photos.map((p) => ({ ...p, url: urls.get(p.chemin) ?? null })),
+    contexte: l.contexte,
+    analyse: l.analyse_ia,
+    corrections: l.corrections,
+    resultatFinal: l.resultat_final,
+    decision: l.decision,
+    erreur: l.erreur,
+  };
+}
+
+async function lireLigneArbre(id: string): Promise<LigneArbre | null> {
+  const { data, error } = await getSupabase().from("arbres").select("*").eq("id", id).maybeSingle<LigneArbre>();
+  if (error) throw error;
+  return data;
+}
+
+async function lireLigneVisite(arbreId: string, visiteId: string): Promise<LigneVisite | null> {
+  const { data, error } = await getSupabase()
+    .from("visites")
+    .select("*")
+    .eq("id", visiteId)
+    .eq("arbre_id", arbreId)
+    .maybeSingle<LigneVisite>();
+  if (error) throw error;
+  return data;
+}
+
+async function arbreAvecPhoto(l: LigneArbre): Promise<Arbre> {
+  const arbre = versArbre(l);
+  if (l.photo_principale) {
+    arbre.photoPrincipale = (await urlsSignees([l.photo_principale])).get(l.photo_principale) ?? null;
+  }
+  return arbre;
+}
+
+/** Fiche d'un arbre + son carnet de santé (visites, la plus récente en premier). null si inconnu. */
+export async function lireCarnet(id: string): Promise<{ arbre: Arbre; visites: Visite[] } | null> {
+  const ligne = await lireLigneArbre(id);
+  if (!ligne) return null;
+
+  const { data, error } = await getSupabase()
+    .from("visites")
+    .select("*")
+    .eq("arbre_id", id)
+    .order("cree_le", { ascending: false })
+    .returns<LigneVisite[]>();
+  if (error) throw error;
+
+  const urls = await urlsSignees(data.flatMap((v) => v.photos.map((p) => p.chemin)));
+  return { arbre: await arbreAvecPhoto(ligne), visites: data.map((v) => versVisite(v, urls)) };
+}
+
+/**
+ * Nouvelle visite : range les 4 photos dans le bucket privé, puis crée la ligne (statut a_analyser).
+ * Renvoie null si l'arbre n'existe pas.
+ */
+export async function creerVisite(
+  arbreId: string,
+  photos: { organe: Organe; fichier: Blob }[],
+  contexte: Contexte
+): Promise<Visite | null> {
+  if (!(await lireLigneArbre(arbreId))) return null;
+
+  const supabase = getSupabase();
+  const visiteId = crypto.randomUUID(); // connu avant l'envoi : il sert dans le chemin des photos
+  const rangees: { organe: Organe; chemin: string }[] = [];
+
+  try {
+    for (const p of photos) {
+      const chemin = `arbres/${arbreId}/visites/${visiteId}/${p.organe}.jpg`;
+      const { error } = await supabase.storage.from(BUCKET).upload(chemin, p.fichier, { contentType: "image/jpeg" });
+      if (error) throw error;
+      rangees.push({ organe: p.organe, chemin });
+    }
+
+    const { data, error } = await supabase
+      .from("visites")
+      .insert({ id: visiteId, arbre_id: arbreId, photos: rangees, contexte })
+      .select("*")
+      .single<LigneVisite>();
+    if (error) throw error;
+
+    return versVisite(data, await urlsSignees(rangees.map((r) => r.chemin)));
+  } catch (e) {
+    // Pas de photos orphelines : si quelque chose échoue, on retire ce qui a déjà été envoyé.
+    if (rangees.length > 0) await supabase.storage.from(BUCKET).remove(rangees.map((r) => r.chemin));
+    throw e;
+  }
+}
+
+export type MajVisite = {
+  analyse?: unknown;
+  corrections?: unknown[];
+  resultatFinal?: unknown;
+  statut?: Exclude<StatutVisite, "validee">; // « validee » passe uniquement par la route de validation
+  erreur?: string;
+};
+
+/** Enregistre l'analyse, les corrections ou le résultat. "inconnue" / "validee" si refus. */
+export async function majVisite(arbreId: string, visiteId: string, maj: MajVisite) {
+  const ligne = await lireLigneVisite(arbreId, visiteId);
+  if (!ligne) return "inconnue" as const;
+  if (ligne.statut === "validee") return "validee" as const;
+
+  const champs: Record<string, unknown> = {};
+  if (maj.analyse !== undefined) champs.analyse_ia = maj.analyse;
+  if (maj.corrections !== undefined) champs.corrections = maj.corrections;
+  if (maj.resultatFinal !== undefined) champs.resultat_final = maj.resultatFinal;
+  if (maj.erreur !== undefined) champs.erreur = maj.erreur;
+  // Une analyse reçue sans statut explicite fait passer la visite « à valider ».
+  champs.statut = maj.statut ?? (maj.analyse !== undefined ? "a_valider" : ligne.statut);
+
+  const { data, error } = await getSupabase()
+    .from("visites")
+    .update(champs)
+    .eq("id", visiteId)
+    .select("*")
+    .single<LigneVisite>();
+  if (error) throw error;
+  return versVisite(data, await urlsSignees(data.photos.map((p) => p.chemin)));
+}
+
+/** Cherche l'espèce dans l'analyse, quel que soit le format du Back IA (contrats.ts ou backend Python). */
+function especeDepuisAnalyse(analyse: unknown): { espece: string | null; nomCommun: string | null } {
+  const a = (analyse ?? {}) as {
+    especeRetenue?: string;
+    vision?: { identification?: { scientific_name?: string; common_name?: string } };
+    diagnosis?: { species?: string };
+  };
+  return {
+    espece: a.especeRetenue ?? a.vision?.identification?.scientific_name ?? a.diagnosis?.species ?? null,
+    nomCommun: a.vision?.identification?.common_name ?? null,
+  };
+}
+
+/**
+ * Décision de l'agent : seul moment où l'état officiel de l'arbre change.
+ * « L'IA propose, l'agent décide » : la couleur enregistrée est celle choisie par l'agent.
+ */
+export async function validerVisite(
+  arbreId: string,
+  visiteId: string,
+  decision: Omit<Decision, "a"> & { espece?: string; nomCommun?: string }
+) {
+  const ligne = await lireLigneVisite(arbreId, visiteId);
+  if (!ligne) return "inconnue" as const;
+  if (ligne.statut === "validee") return "validee" as const;
+
+  const supabase = getSupabase();
+  const maintenant = new Date().toISOString();
+  // La décision enregistrée ne garde que les champs du contrat (pas l'espèce, qui va sur l'arbre).
+  const decisionComplete: Decision = {
+    par: decision.par,
+    couleurRetenue: decision.couleurRetenue,
+    actionsRetenues: decision.actionsRetenues,
+    commentaire: decision.commentaire,
+    a: maintenant,
+  };
+
+  const { data: visite, error: e1 } = await supabase
+    .from("visites")
+    .update({ statut: "validee", decision: decisionComplete })
+    .eq("id", visiteId)
+    .select("*")
+    .single<LigneVisite>();
+  if (e1) throw e1;
+
+  // Espèce : celle saisie par l'agent l'emporte sur celle proposée par l'IA.
+  const proposee = especeDepuisAnalyse(ligne.analyse_ia);
+  const espece = decision.espece ?? proposee.espece;
+  const nomCommun = decision.nomCommun ?? proposee.nomCommun;
+  const photoEnsemble = ligne.photos.find((p) => p.organe === "ensemble")?.chemin;
+
+  const majArbre: Record<string, unknown> = {
+    etat: decision.couleurRetenue,
+    derniere_visite: ligne.cree_le,
+  };
+  if (espece) majArbre.espece = espece;
+  if (nomCommun) majArbre.nom_commun = nomCommun;
+  if (photoEnsemble) majArbre.photo_principale = photoEnsemble;
+
+  const { data: arbre, error: e2 } = await supabase
+    .from("arbres")
+    .update(majArbre)
+    .eq("id", arbreId)
+    .select("*")
+    .single<LigneArbre>();
+  if (e2) throw e2;
+
+  return {
+    visite: versVisite(visite, await urlsSignees(visite.photos.map((p) => p.chemin))),
+    arbre: await arbreAvecPhoto(arbre),
+  };
+}
